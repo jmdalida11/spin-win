@@ -1,7 +1,7 @@
 import styled from "@emotion/styled";
 import Spinner from "../components/Spinner";
 import Confetti from "react-confetti";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   loadPlayers,
   loadPrizes,
@@ -9,7 +9,8 @@ import {
   loadWinners,
   randomNumber,
 } from "../utils";
-import SpinAudio from "../assets/spin.mp3";
+import SpinAudio from "../assets/spin.wav";
+import WinAudio from "../assets/win.mp3";
 import { Player, StorageName, Winner } from "../types/types";
 
 const Container = styled.div`
@@ -60,6 +61,8 @@ const Winners = styled.div<{ color: string }>`
 `;
 
 const audio = new Audio(SpinAudio);
+const winAudio = new Audio(WinAudio);
+const SPIN_DURATION_MS = 20_000;
 const defaultNames = [
   "Enter Player",
   "Enter Player",
@@ -70,6 +73,7 @@ const defaultNames = [
 
 function Play() {
   const [runConfetti, setRunConfetti] = useState(false);
+  const [isSpinning, setIsSpinning] = useState(false);
   const [players, setPlayers] = useState<Player[]>([]);
   const [winners, setWinners] = useState<Winner[]>([]);
   const [prizes, setPrizes] = useState<string[]>([]);
@@ -80,6 +84,7 @@ function Play() {
   const [isInputPrize, setIsInputPrize] = useState(false);
   const [inputPrize, setInputPrize] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
+  const spinInterval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const winnersColor = useMemo(() => loadWheelColor(), []);
 
@@ -92,8 +97,14 @@ function Play() {
     setLogo(logoData);
 
     return () => {
+      if (spinInterval.current !== null) {
+        clearInterval(spinInterval.current);
+      }
       audio.pause();
       audio.currentTime = 0;
+      audio.loop = false;
+      winAudio.pause();
+      winAudio.currentTime = 0;
     };
   }, []);
 
@@ -160,38 +171,57 @@ function Play() {
 
   const topPlayers = getTopPlayers();
 
+  const finishSpin = (index: number) => {
+    if (spinInterval.current !== null) {
+      clearInterval(spinInterval.current);
+      spinInterval.current = null;
+    }
+    audio.pause();
+    audio.currentTime = 0;
+    audio.loop = false;
+    setIsSpinning(false);
+
+    const newWinners = [
+      ...winners,
+      {
+        ...players[index],
+        id: crypto.randomUUID(),
+        prize: isInputPrize ? inputPrize : prize,
+      },
+    ];
+    setWinners(newWinners);
+    localStorage.setItem(StorageName.Winners, JSON.stringify(newWinners));
+    setRunConfetti(true);
+    winAudio.currentTime = 0;
+    winAudio.play();
+    setTimeout(() => {
+      setRunConfetti(false);
+    }, 5000);
+  };
+
   const handleSpin = () => {
-    if (!audio.paused) {
+    if (isSpinning) {
+      finishSpin(winnerIndex);
       return;
     }
+    setIsSpinning(true);
+    audio.loop = true;
     audio.play();
     let index = winnerIndex;
-    const increment = 10;
+    const startedAt = performance.now();
     const intervalId = setInterval(() => {
-      if (!audio.paused && audio.currentTime < 4) {
-        index += increment - Math.floor(audio.currentTime);
+      const elapsed = performance.now() - startedAt;
+      if (elapsed < SPIN_DURATION_MS) {
+        const progress = elapsed / SPIN_DURATION_MS;
+        const increment = Math.max(1, Math.round(10 * (1 - progress)));
+        index += increment;
         setWinnerIndex(index % players.length);
         index = index % players.length;
       } else {
-        if (players.length > 0) {
-          const newWinners = [
-            ...winners,
-            {
-              ...players[index],
-              id: crypto.randomUUID(),
-              prize: isInputPrize ? inputPrize : prize,
-            },
-          ];
-          setWinners(newWinners);
-          localStorage.setItem(StorageName.Winners, JSON.stringify(newWinners));
-        }
-        setRunConfetti(true);
-        clearInterval(intervalId);
-        setTimeout(() => {
-          setRunConfetti(false);
-        }, 5000);
+        finishSpin(index);
       }
     }, 100);
+    spinInterval.current = intervalId;
   };
 
   const shuffle = () => {
@@ -215,21 +245,18 @@ function Play() {
             {logo !== null && <img src={logo} height={100} />}
           </div>
           <Spinner names={topPlayers} />
-          <SpinButton
-            disabled={players.length === 0 || !audio.paused}
-            onClick={handleSpin}
-          >
-            Spin it!
+          <SpinButton disabled={players.length === 0} onClick={handleSpin}>
+            {isSpinning ? "Stop" : "Spin it!"}
           </SpinButton>
           <SpinButton
-            disabled={players.length === 0 || !audio.paused}
+            disabled={players.length === 0 || isSpinning}
             onClick={shuffle}
           >
             Shuffle it!
           </SpinButton>
           <SpinButton
             style={{ color: "red" }}
-            disabled={players.length === 0 || !audio.paused}
+            disabled={players.length === 0 || isSpinning}
             onClick={removePlayer}
           >
             Remove Player
