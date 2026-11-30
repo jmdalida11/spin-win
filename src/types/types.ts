@@ -3,6 +3,7 @@ export enum StorageName {
   Winners = 'winners',
   Prizes = 'prizes',
   WheelColor = 'wheel_color',
+  SpinDuration = 'spin_duration',
 }
 
 export interface Player {

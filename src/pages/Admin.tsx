@@ -1,10 +1,16 @@
 import styled from "@emotion/styled";
 import { useEffect, useRef, useState } from "react";
-import { loadPlayers, loadPrizes, loadWheelColor } from "../utils";
+import {
+  loadPlayers,
+  loadPrizes,
+  loadSpinDuration,
+  loadWheelColor,
+} from "../utils";
 import { Player, StorageName } from "../types/types";
 
 const Container = styled.div`
   display: flex;
+  padding-bottom: 20px;
 
   .inputWithLabel {
     margin-bottom: 10px;
@@ -73,11 +79,17 @@ const InputWithLabel: React.FC<{
   label: string;
   value: string;
   setValue: (v: string) => void;
-}> = ({ label, value, setValue }) => {
+  type?: "number" | "text";
+  min?: number;
+  step?: number;
+}> = ({ label, value, setValue, type = "text", min, step }) => {
   return (
     <div className="inputWithLabel">
       <label>{label}</label> <br />
       <input
+        type={type}
+        min={min}
+        step={step}
         value={value}
         onChange={(e) => {
           setValue(e.target.value);
@@ -109,6 +121,9 @@ const AdminPage = () => {
   const [filteredName, setFilteredName] = useState("");
   const [players, setPlayers] = useState(loadPlayers());
   const [color, setColor] = useState(loadWheelColor());
+  const [spinDuration, setSpinDuration] = useState(
+    String(loadSpinDuration()),
+  );
   const [logo, setLogo] = useState<string | null>(null);
   const textFieldPlayersRef = useRef(null);
   const textFieldPrizesRef = useRef(null);
@@ -204,6 +219,20 @@ const AdminPage = () => {
     }
   };
 
+  const handleUpdateSpinDuration = () => {
+    const durationSeconds = Number(spinDuration);
+    if (!Number.isInteger(durationSeconds) || durationSeconds < 1) {
+      alert("Spin duration must be a whole number of seconds greater than 0.");
+      return;
+    }
+
+    localStorage.setItem(
+      StorageName.SpinDuration,
+      String(durationSeconds),
+    );
+    alert("Spin duration successfully updated!");
+  };
+
   const playerList = players
     .filter((p) => p.name.toLowerCase().includes(filteredName.toLowerCase()))
     .map((player) => (
@@ -271,6 +300,18 @@ const AdminPage = () => {
           <legend>Update Wheel color</legend>
           <InputWithLabel label="Color" value={color} setValue={setColor} />
           <button onClick={handleUpdateColor}>Update Color</button>
+        </fieldset>
+        <fieldset>
+          <legend>Update Spin Duration</legend>
+          <InputWithLabel
+            label="Spin duration (seconds)"
+            type="number"
+            min={1}
+            step={1}
+            value={spinDuration}
+            setValue={setSpinDuration}
+          />
+          <button onClick={handleUpdateSpinDuration}>Update Duration</button>
         </fieldset>
         <fieldset>
           <legend>Update Logo</legend>

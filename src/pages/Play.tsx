@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   loadPlayers,
   loadPrizes,
+  loadSpinDuration,
   loadWheelColor,
   loadWinners,
   randomNumber,
@@ -62,7 +63,6 @@ const Winners = styled.div<{ color: string }>`
 
 const audio = new Audio(SpinAudio);
 const winAudio = new Audio(WinAudio);
-const SPIN_DURATION_MS = 20_000;
 const defaultNames = [
   "Enter Player",
   "Enter Player",
@@ -209,10 +209,11 @@ function Play() {
     audio.play();
     let index = winnerIndex;
     const startedAt = performance.now();
+    const spinDurationMs = loadSpinDuration() * 1000;
     const intervalId = setInterval(() => {
       const elapsed = performance.now() - startedAt;
-      if (elapsed < SPIN_DURATION_MS) {
-        const progress = elapsed / SPIN_DURATION_MS;
+      if (elapsed < spinDurationMs) {
+        const progress = elapsed / spinDurationMs;
         const increment = Math.max(1, Math.round(10 * (1 - progress)));
         index += increment;
         setWinnerIndex(index % players.length);
